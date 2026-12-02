@@ -1,0 +1,314 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analizador de Fútbol Mundial</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #090d16; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    .card { background-color: #111827; border: 1px solid #1f2937; }
+    input, select { background-color: #1f2937; border: 1px solid #374151; color: #f9fafb; }
+    input:focus, select:focus { outline: none; border-color: #10b981; }
+  </style>
+</head>
+<body class="p-4 md:p-8">
+  <div class="max-w-6xl mx-auto space-y-6">
+    
+    <!-- Encabezado -->
+    <div class="flex flex-col md:flex-row justify-between items-center border-b border-gray-800 pb-4">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-bold text-emerald-400">Analizador Táctico y Arbitral de Fútbol</h1>
+        <p class="text-sm text-gray-400">Ingresa cualquier equipo del mundo, configura sus últimos 5 partidos y evalúa al árbitro</p>
+      </div>
+      <button onclick="calcularPrediccion()" class="mt-4 md:mt-0 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-6 py-2.5 rounded-lg transition shadow-lg shadow-emerald-900/30">
+        Calcular Probabilidades
+      </button>
+    </div>
+
+    <!-- Selección de Equipos y Árbitro -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Equipo Local -->
+      <div class="card p-4 rounded-xl space-y-3">
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Equipo Local</span>
+        <input type="text" id="local-nombre" placeholder="Ej: Real Madrid, Colo-Colo, Boca..." value="Equipo Local" oninput="actualizarNombres()" class="w-full px-3 py-2 rounded-lg text-sm font-medium">
+        <div class="flex justify-between items-center text-xs text-gray-400">
+          <label>Nivel / Jerarquía (1-100):</label>
+          <input type="number" id="local-nivel" value="75" min="1" max="100" oninput="calcularPrediccion()" class="w-20 px-2 py-1 rounded text-center">
+        </div>
+      </div>
+
+      <!-- Árbitro -->
+      <div class="card p-4 rounded-xl space-y-3 border-amber-500/30">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Árbitro del Encuentro</span>
+        <input type="text" id="arbitro-nombre" placeholder="Nombre del árbitro..." value="Árbitro Central" oninput="calcularPrediccion()" class="w-full px-3 py-2 rounded-lg text-sm font-medium">
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div>
+            <label class="text-gray-400 block mb-1">Amarillas / partido:</label>
+            <input type="number" id="arb-amarillas" value="4.5" step="0.1" min="0" max="15" oninput="calcularPrediccion()" class="w-full px-2 py-1 rounded">
+          </div>
+          <div>
+            <label class="text-gray-400 block mb-1">Penales / partido:</label>
+            <input type="number" id="arb-penales" value="0.30" step="0.05" min="0" max="3" oninput="calcularPrediccion()" class="w-full px-2 py-1 rounded">
+          </div>
+        </div>
+        <div class="text-xs">
+          <label class="text-gray-400 block mb-1">Tendencia Arbitral:</label>
+          <select id="arb-tendencia" onchange="calcularPrediccion()" class="w-full px-2 py-1 rounded">
+            <option value="neutral">Neutral / Imparcial</option>
+            <option value="localista">Casero (Favorece leve al Local)</option>
+            <option value="visitante">Permisivo con Visitante</option>
+            <option value="tarjetero">Muy Tarjetero / Estricto</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Equipo Visitante -->
+      <div class="card p-4 rounded-xl space-y-3">
+        <span class="text-xs font-bold uppercase tracking-wider text-sky-400">Equipo Visitante</span>
+        <input type="text" id="visita-nombre" placeholder="Ej: Barcelona, U. de Chile, River..." value="Equipo Visitante" oninput="actualizarNombres()" class="w-full px-3 py-2 rounded-lg text-sm font-medium">
+        <div class="flex justify-between items-center text-xs text-gray-400">
+          <label>Nivel / Jerarquía (1-100):</label>
+          <input type="number" id="visita-nivel" value="72" min="1" max="100" oninput="calcularPrediccion()" class="w-full md:w-20 px-2 py-1 rounded text-center">
+        </div>
+      </div>
+    </div>
+
+    <!-- Últimos 5 Partidos de cada Equipo -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Últimos 5 Local -->
+      <div class="card p-5 rounded-xl space-y-4">
+        <div class="flex justify-between items-center">
+          <h2 class="font-bold text-lg text-emerald-400" id="titulo-local">Últimos 5 Partidos - Equipo Local</h2>
+          <span id="stats-local" class="text-xs bg-gray-800 px-2.5 py-1 rounded text-gray-300">Pts: 0/15</span>
+        </div>
+        <div id="lista-local" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Últimos 5 Visitante -->
+      <div class="card p-5 rounded-xl space-y-4">
+        <div class="flex justify-between items-center">
+          <h2 class="font-bold text-lg text-sky-400" id="titulo-visita">Últimos 5 Partidos - Equipo Visitante</h2>
+          <span id="stats-visita" class="text-xs bg-gray-800 px-2.5 py-1 rounded text-gray-300">Pts: 0/15</span>
+        </div>
+        <div id="lista-visita" class="space-y-2.5"></div>
+      </div>
+    </div>
+
+    <!-- Resultados y Probabilidades -->
+    <div class="card p-6 rounded-xl space-y-6 border-emerald-500/30">
+      <h2 class="text-xl font-bold text-white border-b border-gray-800 pb-2">Probabilidad de Victoria y Análisis del Partido</h2>
+      
+      <!-- Barra de Porcentajes -->
+      <div class="space-y-2">
+        <div class="flex justify-between text-sm font-bold">
+          <span class="text-emerald-400"><span id="res-nombre-local">Local</span>: <span id="prob-local">0%</span></span>
+          <span class="text-gray-400">Empate: <span id="prob-empate">0%</span></span>
+          <span class="text-sky-400"><span id="res-nombre-visita">Visitante</span>: <span id="prob-visita">0%</span></span>
+        </div>
+        <div class="w-full h-5 bg-gray-800 rounded-full overflow-hidden flex">
+          <div id="barra-local" class="bg-emerald-500 h-full transition-all duration-500" style="width: 33%"></div>
+          <div id="barra-empate" class="bg-gray-500 h-full transition-all duration-500" style="width: 34%"></div>
+          <div id="barra-visita" class="bg-sky-500 h-full transition-all duration-500" style="width: 33%"></div>
+        </div>
+      </div>
+
+      <!-- Métricas Detalladas -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+        <div class="bg-gray-900/80 p-4 rounded-lg border border-gray-800">
+          <p class="text-gray-400 text-xs uppercase font-bold mb-1">Goles Esperados (xG)</p>
+          <p class="text-lg font-bold text-white"><span id="xg-local">0.0</span> - <span id="xg-visita">0.0</span></p>
+          <p class="text-xs text-gray-400 mt-1" id="xg-texto">Basado en promedio de goles de los últimos 5 juegos.</p>
+        </div>
+
+        <div class="bg-gray-900/80 p-4 rounded-lg border border-gray-800">
+          <p class="text-gray-400 text-xs uppercase font-bold mb-1">Impacto del Árbitro</p>
+          <p class="text-sm font-semibold text-amber-400" id="arb-impacto-titulo">Riesgo Disciplinario Medio</p>
+          <p class="text-xs text-gray-300 mt-1" id="arb-impacto-desc">Análisis arbitral...</p>
+        </div>
+
+        <div class="bg-gray-900/80 p-4 rounded-lg border border-gray-800">
+          <p class="text-gray-400 text-xs uppercase font-bold mb-1">Pronóstico Sugerido</p>
+          <p class="text-base font-bold text-emerald-400" id="veredicto-final">Calculando...</p>
+          <p class="text-xs text-gray-300 mt-1" id="veredicto-desc">Evaluando racha reciente y localía.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Datos iniciales de los últimos 5 partidos (del más antiguo al más reciente)
+    let partidosLocal = [
+      { rival: "Rival 1", gf: 2, gc: 1, condicion: "L" },
+      { rival: "Rival 2", gf: 1, gc: 1, condicion: "V" },
+      { rival: "Rival 3", gf: 3, gc: 0, condicion: "L" },
+      { rival: "Rival 4", gf: 0, gc: 1, condicion: "V" },
+      { rival: "Rival 5", gf: 2, gc: 0, condicion: "L" }
+    ];
+
+    let partidosVisita = [
+      { rival: "Rival A", gf: 1, gc: 2, condicion: "V" },
+      { rival: "Rival B", gf: 2, gc: 0, condicion: "L" },
+      { rival: "Rival C", gf: 1, gc: 1, condicion: "V" },
+      { rival: "Rival D", gf: 2, gc: 1, condicion: "L" },
+      { rival: "Rival E", gf: 0, gc: 0, condicion: "V" }
+    ];
+
+    function renderizarPartidos(tipo) {
+      const lista = tipo === 'local' ? partidosLocal : partidosVisita;
+      const contenedor = document.getElementById(`lista-${tipo}`);
+      contenedor.innerHTML = '';
+
+      lista.forEach((p, index) => {
+        const res = p.gf > p.gc ? 'V' : (p.gf === p.gc ? 'E' : 'D');
+        const badgeColor = res === 'V' ? 'bg-emerald-600 text-white' : (res === 'E' ? 'bg-amber-600 text-white' : 'bg-rose-600 text-white');
+
+        contenedor.innerHTML += `
+          <div class="flex items-center gap-2 bg-gray-900/90 p-2 rounded-lg border border-gray-800 text-xs">
+            <span class="w-6 h-6 flex items-center justify-center rounded font-bold ${badgeColor}">${res}</span>
+            <input type="text" value="${p.rival}" placeholder="Nombre rival" 
+              onchange="actualizarPartido('${tipo}', ${index}, 'rival', this.value)"
+              class="flex-1 px-2 py-1 rounded">
+            <select onchange="actualizarPartido('${tipo}', ${index}, 'condicion', this.value)" class="px-1.5 py-1 rounded">
+              <option value="L" ${p.condicion === 'L' ? 'selected' : ''}>Local</option>
+              <option value="V" ${p.condicion === 'V' ? 'selected' : ''}>Visita</option>
+            </select>
+            <div class="flex items-center gap-1">
+              <input type="number" min="0" max="20" value="${p.gf}" title="Goles a favor"
+                onchange="actualizarPartido('${tipo}', ${index}, 'gf', parseInt(this.value)||0)"
+                class="w-11 px-1 py-1 rounded text-center font-bold">
+              <span>-</span>
+              <input type="number" min="0" max="20" value="${p.gc}" title="Goles en contra"
+                onchange="actualizarPartido('${tipo}', ${index}, 'gc', parseInt(this.value)||0)"
+                class="w-11 px-1 py-1 rounded text-center font-bold">
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function actualizarPartido(tipo, index, campo, valor) {
+      const lista = tipo === 'local' ? partidosLocal : partidosVisita;
+      lista[index][campo] = valor;
+      renderizarPartidos(tipo);
+      calcularPrediccion();
+    }
+
+    function actualizarNombres() {
+      const local = document.getElementById('local-nombre').value || 'Equipo Local';
+      const visita = document.getElementById('visita-nombre').value || 'Equipo Visitante';
+      document.getElementById('titulo-local').innerText = `Últimos 5 Partidos - ${local}`;
+      document.getElementById('titulo-visita').innerText = `Últimos 5 Partidos - ${visita}`;
+      document.getElementById('res-nombre-local').innerText = local;
+      document.getElementById('res-nombre-visita').innerText = visita;
+      calcularPrediccion();
+    }
+
+    function analizarRacha(lista) {
+      let puntos = 0, gf = 0, gc = 0, pesoRacha = 0;
+      lista.forEach((p, idx) => {
+        const peso = 1 + (idx * 0.15); // Partidos más recientes valen más
+        gf += p.gf;
+        gc += p.gc;
+        if (p.gf > p.gc) { puntos += 3; pesoRacha += 3 * peso; }
+        else if (p.gf === p.gc) { puntos += 1; pesoRacha += 1 * peso; }
+      });
+      return { puntos, gf, gc, pesoRacha };
+    }
+
+    function calcularPrediccion() {
+      const localNombre = document.getElementById('local-nombre').value || 'Local';
+      const visitaNombre = document.getElementById('visita-nombre').value || 'Visitante';
+      const nivelLocal = parseFloat(document.getElementById('local-nivel').value) || 50;
+      const nivelVisita = parseFloat(document.getElementById('visita-nivel').value) || 50;
+
+      const arbNombre = document.getElementById('arbitro-nombre').value || 'El árbitro';
+      const amarillas = parseFloat(document.getElementById('arb-amarillas').value) || 0;
+      const penales = parseFloat(document.getElementById('arb-penales').value) || 0;
+      const tendencia = document.getElementById('arb-tendencia').value;
+
+      const statL = analizarRacha(partidosLocal);
+      const statV = analizarRacha(partidosVisita);
+
+      document.getElementById('stats-local').innerText = `Pts: ${statL.puntos}/15 | DG: ${statL.gf - statL.gc > 0 ? '+' : ''}${statL.gf - statL.gc}`;
+      document.getElementById('stats-visita').innerText = `Pts: ${statV.puntos}/15 | DG: ${statV.gf - statV.gc > 0 ? '+' : ''}${statV.gf - statV.gc}`;
+
+      // Cálculo de fuerza base
+      let fuerzaLocal = (nivelLocal * 0.55) + (statL.pesoRacha * 2.2) + ((statL.gf - statL.gc) * 1.2) + 8; // +8 ventaja localía
+      let fuerzaVisita = (nivelVisita * 0.55) + (statV.pesoRacha * 2.2) + ((statV.gf - statV.gc) * 1.2);
+
+      // Ajuste arbitral
+      if (tendencia === 'localista') fuerzaLocal += 6;
+      if (tendencia === 'visitante') fuerzaVisita += 5;
+      if (tendencia === 'tarjetero' && amarillas > 5.5) {
+        // Partidos cortados favorecen ligera paridad
+        fuerzaLocal *= 0.96;
+        fuerzaVisita *= 0.96;
+      }
+
+      fuerzaLocal = Math.max(10, fuerzaLocal);
+      fuerzaVisita = Math.max(10, fuerzaVisita);
+
+      const diff = Math.abs(fuerzaLocal - fuerzaVisita);
+      let probEmpate = Math.max(16, Math.round(31 - (diff * 0.28)));
+      if (tendencia === 'tarjetero') probEmpate += 3;
+
+      const restante = 100 - probEmpate;
+      const probLocal = Math.round((fuerzaLocal / (fuerzaLocal + fuerzaVisita)) * restante);
+      const probVisita = 100 - probEmpate - probLocal;
+
+      // Actualizar barras y textos
+      document.getElementById('prob-local').innerText = `${probLocal}%`;
+      document.getElementById('prob-empate').innerText = `${probEmpate}%`;
+      document.getElementById('prob-visita').innerText = `${probVisita}%`;
+
+      document.getElementById('barra-local').style.width = `${probLocal}%`;
+      document.getElementById('barra-empate').style.width = `${probEmpate}%`;
+      document.getElementById('barra-visita').style.width = `${probVisita}%`;
+
+      // xG estimado
+      const xgL = (((statL.gf / 5) + (statV.gc / 5)) / 2 + 0.25 + (penales * 0.4)).toFixed(2);
+      const xgV = (((statV.gf / 5) + (statL.gc / 5)) / 2 + (penales * 0.35)).toFixed(2);
+      document.getElementById('xg-local').innerText = xgL;
+      document.getElementById('xg-visita').innerText = xgV;
+
+      // Evaluación Arbitral
+      let tituloArb = amarillas >= 5.5 ? "Árbitro Muy Estricto (Alto riesgo de tarjetas)" : (amarillas >= 3.8 ? "Rigor Arbitral Estándar" : "Árbitro Permisivo (Juego fluido)");
+      let descArb = `${arbNombre} promedia ${amarillas} amarillas y ${penales} penales por encuentro. `;
+      if (tendencia === 'localista') descArb += `Suele inclinarse ligeramente por la presión de ${localNombre} en casa.`;
+      else if (tendencia === 'visitante') descArb += `No se deja intimidar por la localía, beneficiando el planteamiento de ${visitaNombre}.`;
+      else if (tendencia === 'tarjetero') descArb += `Corta mucho el ritmo con faltas, lo que puede frenar transiciones rápidas.`;
+      else descArb += `Mantiene criterio equilibrado para ambos clubes.`;
+
+      document.getElementById('arb-impacto-titulo').innerText = tituloArb;
+      document.getElementById('arb-impacto-desc').innerText = descArb;
+
+      // Veredicto final
+      let veredicto = "";
+      let veredictoDesc = "";
+      if (probLocal > probVisita + 12) {
+        veredicto = `Favorito claro: ${localNombre}`;
+        veredictoDesc = `Ventaja estadística por rendimiento reciente (${statL.puntos} pts en últimos 5) y condición de local.`;
+      } else if (probVisita > probLocal + 12) {
+        veredicto = `Favorito claro: ${visitaNombre}`;
+        veredictoDesc = `Superioridad en jerarquía y estado de forma (${statV.puntos} pts en últimos 5) pese a jugar de visita.`;
+      } else {
+        veredicto = `Partido Parejo / Doble Oportunidad`;
+        veredictoDesc = `Diferencia mínima entre fuerzas. Alta probabilidad de disputa cerrada o empate (${probEmpate}%).`;
+      }
+
+      document.getElementById('veredicto-final').innerText = veredicto;
+      document.getElementById('veredicto-desc').innerText = veredictoDesc;
+    }
+
+    // Inicializar
+    renderizarPartidos('local');
+    renderizarPartidos('visita');
+    actualizarNombres();
+  </script>
+</body>
+</html>
+
+```
